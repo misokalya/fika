@@ -21,6 +21,10 @@ from app.services.transit.instructions import (
     generate_journey_instructions,
 )
 
+from app.services.journey.transit_duration import (
+    estimate_transit_duration,
+)
+
 
 def estimate_transit_fare(
     db: Session,
@@ -332,6 +336,11 @@ async def plan_coordinate_journey(
                 path_result=path_result,
             )
 
+            transit_duration_estimate = estimate_transit_duration(
+                db=db,
+                path_result=path_result,
+            )
+
             # --------------------------------------------------
             # 7. Calculate access and egress walking metrics
             # --------------------------------------------------
@@ -514,7 +523,27 @@ async def plan_coordinate_journey(
                     "mode": "dala_dala",
                     "path": path_result,
                     "instructions": instructions,
-                    "duration_seconds": None,
+
+                    "duration_seconds": (
+                        transit_duration_estimate["duration_seconds"]
+                    ),
+                    "in_vehicle_duration_seconds": (
+                        transit_duration_estimate[
+                            "in_vehicle_duration_seconds"
+                        ]
+                    ),
+                    "waiting_duration_seconds": (
+                        transit_duration_estimate[
+                            "waiting_duration_seconds"
+                        ]
+                    ),
+                    "duration_estimate_available": (
+                        transit_duration_estimate[
+                            "duration_estimate_available"
+                        ]
+                    ),
+                    "duration_estimation": transit_duration_estimate,
+
                     "fare_tzs": fare_estimate["fare_tzs"],
                     "fare_breakdown": fare_estimate["fare_breakdown"],
                     "fare_estimate_available": (
@@ -630,7 +659,11 @@ async def plan_coordinate_journey(
                 "Recorded distance is used as a fallback."
             ),
             "transit_duration": (
-                "Not yet estimated."
+                "In-vehicle and waiting-time estimates use the median "
+                "of verified observations matching the exact route, "
+                "boarding stop and alighting stop. The combined transit "
+                "duration is available only when both estimates exist "
+                "for every route leg."
             ),
             "fare": (
                 "Route-level fare estimates use currently effective, "
