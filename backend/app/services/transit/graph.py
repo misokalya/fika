@@ -101,20 +101,6 @@ def build_transit_graph(
     # 3. Load valid transfers between active routes
     # ---------------------------------------------------------
 
-    transfer_statement = (
-        select(Transfer)
-        .join(
-            Route,
-            Transfer.from_route_id == Route.id,
-        )
-        .where(Route.is_active.is_(True))
-        .join(
-            Route,
-            Transfer.to_route_id == Route.id,
-            isouter=False,
-        )
-    )
-
     # Use explicit aliases to validate both routes and stops.
     from_route = Route.__table__.alias("from_route")
     to_route = Route.__table__.alias("to_route")

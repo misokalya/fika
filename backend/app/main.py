@@ -2,7 +2,7 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from sqlalchemy import text
 
 from app.database import engine
@@ -90,10 +90,10 @@ def database_health_check():
                 "postgis": result["postgis"],
             }
 
-    except Exception:
+    except Exception as exc:
         logger.exception("Database health check failed")
 
-        return {
-            "status": "error",
-            "message": "Database connection unavailable.",
-        }
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database connection unavailable.",
+        ) from exc
