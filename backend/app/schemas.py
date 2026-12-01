@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import re
 from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -273,6 +274,31 @@ class CoordinateJourneyPlanRequest(BaseSchema):
     radius_m: float = Field(default=2000, gt=0, le=5000)
     candidate_limit: int = Field(default=10, ge=1, le=50)
     include_unverified_transfers: bool = False
+
+class JourneyCoordinate(BaseSchema):
+    longitude: float
+    latitude: float
+
+
+class CoordinateJourneyPlanResponse(BaseSchema):
+    status: Literal[
+        "success",
+        "no_candidates",
+        "no_journey_found",
+    ]
+
+    message: str | None = None
+
+    origin: JourneyCoordinate | None = None
+    destination: JourneyCoordinate | None = None
+
+    include_unverified_transfers: bool | None = None
+
+    ranking_method: str | None = None
+    estimation_notes: dict[str, str] | None = None
+
+    total_journeys: int | None = None
+    journeys: list[dict[str, Any]] = Field(default_factory=list)
 
 class JourneyObservationCreate(BaseSchema):
     route_id: int = Field(gt=0)

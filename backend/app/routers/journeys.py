@@ -1,6 +1,9 @@
+
+from zoneinfo import ZoneInfo
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from zoneinfo import ZoneInfo
+
 from app.dependencies import get_db
 from app.models import (
     JourneyObservation,
@@ -13,6 +16,7 @@ from app.schemas import (
     JourneyPlanRequest,
     JourneyPlanResponse,
     CoordinateJourneyPlanRequest,
+    CoordinateJourneyPlanResponse,
     JourneyObservationCreate,
 )
 
@@ -39,7 +43,10 @@ observation_submitters = require_roles(
 )
 
 
-@router.post("/plan", response_model=JourneyPlanResponse)
+@router.post(
+    "/plan",
+    response_model=JourneyPlanResponse,
+)
 def plan_journey(
     request: JourneyPlanRequest,
     db: Session = Depends(get_db),
@@ -60,7 +67,7 @@ def plan_journey(
             detail="Destination stop not found or inactive.",
         )
 
-    # Build the transit graph using the requested transfer policy.
+    # Build the graph using the requested transfer policy.
     graph = build_transit_graph(
         db,
         verified_transfers_only=not request.include_unverified_transfers,
@@ -70,13 +77,19 @@ def plan_journey(
     if request.origin_stop_id not in graph:
         raise HTTPException(
             status_code=422,
-            detail="Origin stop is not currently connected to an active transit route.",
+            detail=(
+                "Origin stop is not currently connected "
+                "to an active transit route."
+            ),
         )
 
     if request.destination_stop_id not in graph:
         raise HTTPException(
             status_code=422,
-            detail="Destination stop is not currently connected to an active transit route.",
+            detail=(
+                "Destination stop is not currently connected "
+                "to an active transit route."
+            ),
         )
 
     # Find the transit path.
@@ -92,7 +105,7 @@ def plan_journey(
             detail="No transit journey was found between these stops.",
         )
 
-    # Convert the path into passenger-friendly instructions.
+    # Generate passenger-friendly instructions.
     instructions = generate_journey_instructions(
         graph,
         path_result,
@@ -108,7 +121,11 @@ def plan_journey(
     }
 
 
-@router.post("/plan-coordinates")
+@router.post(
+    "/plan-coordinates",
+    response_model=CoordinateJourneyPlanResponse,
+    response_model_exclude_none=True,
+)
 async def plan_coordinates(
     request: CoordinateJourneyPlanRequest,
     db: Session = Depends(get_db),
@@ -137,7 +154,10 @@ async def plan_coordinates(
     return result
 
 
-@router.post("/observations", status_code=201)
+@router.post(
+    "/observations",
+    status_code=201,
+)
 def create_journey_observation(
     request: JourneyObservationCreate,
     db: Session = Depends(get_db),
@@ -189,13 +209,19 @@ def create_journey_observation(
     if request.from_stop_id not in stop_sequences:
         raise HTTPException(
             status_code=422,
-            detail="Starting stop does not belong to the selected route.",
+            detail=(
+                "Starting stop does not belong "
+                "to the selected route."
+            ),
         )
 
     if request.to_stop_id not in stop_sequences:
         raise HTTPException(
             status_code=422,
-            detail="Ending stop does not belong to the selected route.",
+            detail=(
+                "Ending stop does not belong "
+                "to the selected route."
+            ),
         )
 
     if (
@@ -204,8 +230,17 @@ def create_journey_observation(
     ):
         raise HTTPException(
             status_code=422,
-            detail="Starting stop must occur before ending stop on the selected route.",
+            detail=(
+                "Starting stop must occur before ending stop "
+                "on the selected route."
+            ),
         )
+
+    # Convert the departure time to Tanzania local time
+    # when deriving the observation weekday.
+    local_departure_time = request.departure_time.astimezone(
+        ZoneInfo("Africa/Dar_es_Salaam")
+    )
 
     # Create an unverified field observation.
     observation = JourneyObservation(
@@ -215,9 +250,7 @@ def create_journey_observation(
         departure_time=request.departure_time,
         duration_seconds=request.duration_seconds,
         wait_seconds=request.wait_seconds,
-        weekday=request.departure_time.astimezone(
-            ZoneInfo("Africa/Dar_es_Salaam")
-        ).weekday(),
+        weekday=local_departure_time.weekday(),
         source="field",
         is_verified=False,
         notes=request.notes,

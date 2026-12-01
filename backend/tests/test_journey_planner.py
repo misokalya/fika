@@ -38,6 +38,7 @@ class ZeroForSameCoordinatesProvider:
             "geometry": "fake_polyline",
         }
 
+
 class TransferFailureProvider:
     """Allows egress routing but simulates a transfer-routing failure."""
 
@@ -60,6 +61,7 @@ class TransferFailureProvider:
         raise planner.ValhallaRoutingError(
             "Simulated Valhalla routing failure"
         )
+
 
 @pytest.fixture
 def sample_stops():
@@ -197,6 +199,7 @@ async def test_direct_dala_dala_journey(
     assert journey["transit"]["fare_tzs"] is None
 
     assert journey["metrics"]["transfer_count"] == 0
+    assert journey["transfer_walks"] == []
 
     assert (
         journey["metrics"]["transfer_walking_distance_m"]
@@ -212,9 +215,6 @@ async def test_direct_dala_dala_journey(
         journey["metrics"]["total_walking_duration_seconds"]
         == 480
     )
-
-    assert journey["transfer_walks"][0]["routing_status"] == "coordinate_mismatch"
-    assert journey["transfer_walks"][0]["geometry"] is None
 
 
 @pytest.mark.anyio
@@ -366,6 +366,7 @@ async def test_transfer_with_identical_coordinates_uses_recorded_distance(
 
     assert transfer["routing_status"] == "coordinate_mismatch"
     assert transfer["duration_seconds"] is None
+    assert transfer["geometry"] is None
 
     assert (
         journey["metrics"]["transfer_walking_distance_m"]
@@ -376,6 +377,7 @@ async def test_transfer_with_identical_coordinates_uses_recorded_distance(
         journey["metrics"]["total_walking_duration_seconds"]
         is None
     )
+
 
 @pytest.mark.anyio
 async def test_transfer_routing_failure_preserves_recorded_distance(
@@ -1359,6 +1361,7 @@ async def test_zero_distance_transfer_without_recorded_distance(
     # Zero distance between distinct transfer stops is unresolved.
     assert transfer["routing_status"] == "coordinate_mismatch"
     assert transfer["duration_seconds"] is None
+    assert transfer["geometry"] is None
 
     # FIKA must not claim a complete walking-duration estimate.
     assert (
