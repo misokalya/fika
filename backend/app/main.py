@@ -1,32 +1,36 @@
-from fastapi import FastAPI
+
+import logging
 from datetime import datetime, timezone
+
+from fastapi import FastAPI
 from sqlalchemy import text
+
 from app.database import engine
 from app.routers import (
-    routes,
-    stops,
-    route_stops,
-    transfers,
-    journeys,
-    auth,
-)
-from app.routers import audit_logs
-from app.routers import (
-    routes,
-    stops,
-    route_stops,
-    transfers,
-    journeys,
+    audit_logs,
     auth,
     fares,
+    journeys,
+    route_stops,
+    routes,
+    stops,
+    transfers,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 app = FastAPI(
     title="FIKA API",
     description="Intelligent Multimodal Route Navigation System for Tanzania",
-    version="0.1.0"
+    version="0.1.0",
 )
+
+
+# ---------------------------------------------------------
+# API Routers
+# ---------------------------------------------------------
 
 app.include_router(routes.router)
 app.include_router(stops.router)
@@ -37,22 +41,36 @@ app.include_router(auth.router)
 app.include_router(audit_logs.router)
 app.include_router(fares.router)
 
+
+# ---------------------------------------------------------
+# Root Endpoint
+# ---------------------------------------------------------
+
 @app.get("/")
 def root():
     return {
         "application": "FIKA",
         "message": "Welcome to the FIKA API",
-        "version": "0.1.0"
+        "version": "0.1.0",
     }
 
+
+# ---------------------------------------------------------
+# Application Health Check
+# ---------------------------------------------------------
 
 @app.get("/health")
 def health_check():
     return {
         "status": "healthy",
         "service": "fika-api",
-        "timestamp": datetime.now(timezone.utc).isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
+
+# ---------------------------------------------------------
+# Database Health Check
+# ---------------------------------------------------------
 
 @app.get("/health/db")
 def database_health_check():
@@ -69,11 +87,13 @@ def database_health_check():
             return {
                 "status": "connected",
                 "database": result["database"],
-                "postgis": result["postgis"]
+                "postgis": result["postgis"],
             }
 
-    except Exception as e:
+    except Exception:
+        logger.exception("Database health check failed")
+
         return {
             "status": "error",
-            "message": str(e)
+            "message": "Database connection unavailable.",
         }

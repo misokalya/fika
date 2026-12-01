@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from typing import Annotated, Any
 
@@ -285,6 +285,16 @@ class JourneyObservationCreate(BaseSchema):
     wait_seconds: int | None = Field(default=None, ge=0)
 
     notes: str | None = None
+
+    @field_validator("departure_time")
+    @classmethod
+    def validate_departure_time(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError(
+                "Departure time must include a timezone offset."
+            )
+
+        return value.astimezone(timezone.utc)
 
     @model_validator(mode="after")
     def validate_different_stops(self):

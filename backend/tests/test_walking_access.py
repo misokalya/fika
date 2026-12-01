@@ -218,7 +218,10 @@ async def test_failed_routes_are_retained_and_ranked_last(
 
     assert unavailable[0]["id"] == 2
     assert unavailable[0]["routing_error"] == (
-        "Routing service unavailable"
+        "Walking route temporarily unavailable."
+    )
+    assert "Routing service unavailable" not in (
+        unavailable[0]["routing_error"]
     )
 
     assert results[-1]["routing_status"] == "unavailable"

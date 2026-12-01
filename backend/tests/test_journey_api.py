@@ -455,3 +455,17 @@ def test_invalid_coordinate_request_returns_422(client, payload):
     )
 
     assert response.status_code == 422
+
+def test_observation_rejects_naive_departure_time(client):
+    response = client.post(
+        "/api/v1/journeys/observations",
+        json={
+            "route_id": 1,
+            "from_stop_id": 1,
+            "to_stop_id": 2,
+            "departure_time": "2026-11-17T08:00:00",
+            "duration_seconds": 900,
+        },
+    )
+
+    assert response.status_code == 422

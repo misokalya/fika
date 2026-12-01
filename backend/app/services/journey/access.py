@@ -68,11 +68,11 @@ async def find_walking_access_routes(
                 "walking_geometry": walking_route["geometry"],
             })
 
-        except ValhallaRoutingError as exc:
+        except ValhallaRoutingError:
             results.append({
                 **stop,
                 "routing_status": "unavailable",
-                "routing_error": str(exc),
+                "routing_error": "Walking route temporarily unavailable.",
             })
 
     # Successful routes first, ordered by actual walking time.

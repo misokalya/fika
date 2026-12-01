@@ -1,7 +1,6 @@
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-
+from zoneinfo import ZoneInfo
 from app.dependencies import get_db
 from app.models import (
     JourneyObservation,
@@ -216,7 +215,9 @@ def create_journey_observation(
         departure_time=request.departure_time,
         duration_seconds=request.duration_seconds,
         wait_seconds=request.wait_seconds,
-        weekday=request.departure_time.weekday(),
+        weekday=request.departure_time.astimezone(
+            ZoneInfo("Africa/Dar_es_Salaam")
+        ).weekday(),
         source="field",
         is_verified=False,
         notes=request.notes,

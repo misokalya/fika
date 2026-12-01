@@ -213,7 +213,8 @@ async def test_direct_dala_dala_journey(
         == 480
     )
 
-    assert journey["transfer_walks"] == []
+    assert journey["transfer_walks"][0]["routing_status"] == "coordinate_mismatch"
+    assert journey["transfer_walks"][0]["geometry"] is None
 
 
 @pytest.mark.anyio

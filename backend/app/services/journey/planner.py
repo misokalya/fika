@@ -447,7 +447,11 @@ async def plan_coordinate_journey(
                         "duration_seconds": (
                             effective_duration_seconds
                         ),
-                        "geometry": transfer_route["geometry"],
+                        "geometry": (
+                            transfer_route["geometry"]
+                            if routing_status == "success"
+                            else None
+                        ),
                         "routing_status": routing_status,
                     })
 
