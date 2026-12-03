@@ -314,4 +314,4 @@ License to be determined.
 
 **FIKA — Helping you find your way.** 🇹🇿
 
-*Designed and developed as an engineering project focused on making public transportation easier to understand and navigate in Tanzania.*
+*Designed and developed by Misokalya Simon Kimiti, as an engineering project focused on making public transportation easier to understand and navigate in Tanzania/Africa.*
