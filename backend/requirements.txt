@@ -6,6 +6,7 @@ geoalchemy2[shapely]
 alembic
 pydantic-settings
 python-dotenv
+email-validator
 networkx
 pytest
 httpx

@@ -1354,9 +1354,12 @@ async def test_zero_distance_transfer_without_recorded_distance(
     transfer = journey["transfer_walks"][0]
 
     assert transfer["transfer_id"] == 103
-    assert transfer["recorded_distance_m"] == 0
+    assert transfer["recorded_distance_m"] is None
+    assert transfer["effective_distance_m"] is None
+    assert transfer["distance_provenance"] == "unknown"
+    assert journey["metrics"]["total_walking_distance_m"] is None
     assert transfer["routed_distance_m"] == 0
-    assert transfer["effective_distance_m"] == 0
+    assert transfer["effective_distance_m"] is None
 
     # Zero distance between distinct transfer stops is unresolved.
     assert transfer["routing_status"] == "coordinate_mismatch"

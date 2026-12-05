@@ -15,6 +15,9 @@ def rank_journeys(journeys: list[dict]) -> list[dict]:
             is not None
             else float("inf"),
             journey["metrics"]["transfer_count"],
-            journey["metrics"]["total_walking_distance_m"],
+            journey["metrics"]["total_walking_distance_m"] is None,
+            journey["metrics"]["total_walking_distance_m"]
+            if journey["metrics"]["total_walking_distance_m"] is not None
+            else float("inf"),
         ),
     )

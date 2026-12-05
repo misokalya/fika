@@ -45,7 +45,7 @@ def validate_coordinate_pair(coordinate: Coordinate) -> Coordinate:
 # --------------------------------------------------
 
 class RouteCreate(BaseSchema):
-    code: Annotated[str, Field(min_length=1, max_length=50)]
+    code: Annotated[str, Field(min_length=1, max_length=30)]
     name: Annotated[str, Field(min_length=2, max_length=150)]
     description: str | None = None
     is_active: bool = True
@@ -68,11 +68,23 @@ class RouteCreate(BaseSchema):
 
 
 class RouteUpdate(BaseSchema):
-    code: Annotated[str | None, Field(default=None, min_length=1, max_length=50)]
+    code: Annotated[str | None, Field(default=None, min_length=1, max_length=30)]
     name: Annotated[str | None, Field(default=None, min_length=2, max_length=150)]
     description: str | None = None
     is_active: bool | None = None
     path: list[Coordinate] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_nulls(cls, values):
+        if isinstance(values, dict):
+            invalid = {"code", "name", "is_active"} & values.keys()
+            nulls = [field for field in invalid if values[field] is None]
+            if nulls:
+                raise ValueError(
+                    f"These fields may not be null: {', '.join(sorted(nulls))}."
+                )
+        return values
 
     @field_validator("path")
     @classmethod
@@ -139,6 +151,21 @@ class StopUpdate(BaseSchema):
 
     is_verified: bool | None = None
     is_active: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_nulls(cls, values):
+        if isinstance(values, dict):
+            non_nullable = {
+                "name", "stop_type", "latitude", "longitude",
+                "is_verified", "is_active",
+            }
+            nulls = [field for field in non_nullable if values.get(field) is None and field in values]
+            if nulls:
+                raise ValueError(
+                    f"These fields may not be null: {', '.join(sorted(nulls))}."
+                )
+        return values
 
     @field_validator("latitude")
     @classmethod
@@ -370,6 +397,20 @@ class FareUpdate(BaseSchema):
 
     effective_from: datetime | None = None
     effective_until: datetime | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_explicit_nulls(cls, values):
+        if isinstance(values, dict):
+            nulls = [
+                field for field in ("amount_tzs", "effective_from")
+                if field in values and values[field] is None
+            ]
+            if nulls:
+                raise ValueError(
+                    f"These fields may not be null: {', '.join(nulls)}."
+                )
+        return values
 
     @field_validator("effective_from", "effective_until")
     @classmethod

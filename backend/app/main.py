@@ -84,6 +84,9 @@ def database_health_check():
                 """)
             ).mappings().first()
 
+            if result is None:
+                raise RuntimeError("Database health query returned no result")
+
             return {
                 "status": "connected",
                 "database": result["database"],

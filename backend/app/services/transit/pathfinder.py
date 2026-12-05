@@ -18,39 +18,45 @@ def find_transit_path(
     It does not calculate real journey time or fare.
     """
 
-    if origin_stop_id not in graph:
-        raise ValueError(
-            f"Origin stop {origin_stop_id} does not exist in the graph."
-        )
-
-    if destination_stop_id not in graph:
-        raise ValueError(
-            f"Destination stop {destination_stop_id} does not exist in the graph."
-        )
-
-    try:
-        stop_path = nx.shortest_path(
-            graph,
-            source=origin_stop_id,
-            target=destination_stop_id,
-            weight="weight",
-        )
-
-    except nx.NetworkXNoPath as exc:
+    states = graph.graph.get("stop_route_states", {})
+    origin_states = states.get(origin_stop_id, set())
+    destination_states = states.get(destination_stop_id, set())
+    if not origin_states or not destination_states:
         raise TransitPathNotFoundError(
             f"No transit path exists from stop "
             f"{origin_stop_id} to stop {destination_stop_id}."
-        ) from exc
+        )
+
+    best_path = None
+    best_cost = None
+    for source in origin_states:
+        for target in destination_states:
+            try:
+                candidate = nx.shortest_path(
+                    graph, source=source, target=target, weight="weight"
+                )
+                candidate_cost = nx.path_weight(graph, candidate, weight="weight")
+            except nx.NetworkXNoPath:
+                continue
+            if best_cost is None or candidate_cost < best_cost:
+                best_path = candidate
+                best_cost = candidate_cost
+
+    if best_path is None:
+        raise TransitPathNotFoundError(
+            f"No transit path exists from stop "
+            f"{origin_stop_id} to stop {destination_stop_id}."
+        )
 
     connections = []
 
-    for from_stop, to_stop in zip(stop_path, stop_path[1:]):
-        edge_options = graph.get_edge_data(from_stop, to_stop)
+    for from_state, to_state in zip(best_path, best_path[1:]):
+        edge_options = graph.get_edge_data(from_state, to_state)
 
         if not edge_options:
             raise TransitPathNotFoundError(
                 f"Missing connection between stops "
-                f"{from_stop} and {to_stop}."
+                f"{from_state} and {to_state}."
             )
 
         # Select the lowest-weight connection if parallel edges exist.
@@ -60,10 +66,14 @@ def find_transit_path(
         )
 
         connections.append({
-            "from_stop_id": from_stop,
-            "to_stop_id": to_stop,
+            "from_stop_id": from_state[0],
+            "to_stop_id": to_state[0],
+            "from_route_id": from_state[1],
+            "to_route_id": to_state[1],
             **edge_data,
         })
+
+    stop_path = [state[0] for state in best_path]
 
     return {
         "origin_stop_id": origin_stop_id,

@@ -11,16 +11,19 @@ from app.services.transit.pathfinder import (
 @pytest.fixture
 def sample_graph():
     graph = nx.MultiDiGraph()
+    graph.graph["stop_route_states"] = {
+        1: {(1, 10)}, 2: {(2, 10)}, 3: {(3, 11)}, 4: {(4, 11)}
+    }
 
     graph.add_edge(
-        1, 2,
+        (1, 10), (2, 10),
         kind="ride",
         weight=1,
         route_id=10,
     )
 
     graph.add_edge(
-        2, 3,
+        (2, 10), (3, 11),
         kind="transfer",
         weight=1,
         transfer_id=20,
@@ -28,7 +31,7 @@ def sample_graph():
     )
 
     graph.add_edge(
-        3, 4,
+        (3, 11), (4, 11),
         kind="ride",
         weight=1,
         route_id=11,
@@ -55,16 +58,17 @@ def test_correctly_counts_ride_and_transfer_connections(sample_graph):
 
 def test_selects_lowest_weight_parallel_edge():
     graph = nx.MultiDiGraph()
+    graph.graph["stop_route_states"] = {1: {(1, 10)}, 2: {(2, 10)}}
 
     graph.add_edge(
-        1, 2,
+        (1, 10), (2, 10),
         kind="ride",
         weight=5,
         route_id=10,
     )
 
     graph.add_edge(
-        1, 2,
+        (1, 10), (2, 10),
         kind="transfer",
         weight=2,
         transfer_id=20,
@@ -81,8 +85,9 @@ def test_selects_lowest_weight_parallel_edge():
 def test_raises_error_when_no_path_exists():
     graph = nx.MultiDiGraph()
 
-    graph.add_edge(1, 2, kind="ride", weight=1)
-    graph.add_node(3)
+    graph.graph["stop_route_states"] = {1: {(1, 10)}, 3: {(3, 10)}}
+    graph.add_edge((1, 10), (2, 10), kind="ride", weight=1)
+    graph.add_node((3, 10))
 
     with pytest.raises(TransitPathNotFoundError):
         find_transit_path(graph, 1, 3)
@@ -90,21 +95,19 @@ def test_raises_error_when_no_path_exists():
 
 def test_raises_error_when_origin_stop_is_missing():
     graph = nx.MultiDiGraph()
-    graph.add_node(2)
+    graph.graph["stop_route_states"] = {2: {(2, 10)}}
 
     with pytest.raises(
-        ValueError,
-        match="Origin stop 1 does not exist",
+        TransitPathNotFoundError,
     ):
         find_transit_path(graph, 1, 2)
 
 
 def test_raises_error_when_destination_stop_is_missing():
     graph = nx.MultiDiGraph()
-    graph.add_node(1)
+    graph.graph["stop_route_states"] = {1: {(1, 10)}}
 
     with pytest.raises(
-        ValueError,
-        match="Destination stop 2 does not exist",
+        TransitPathNotFoundError,
     ):
         find_transit_path(graph, 1, 2)

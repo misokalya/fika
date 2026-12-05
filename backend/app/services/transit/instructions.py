@@ -13,6 +13,14 @@ def generate_journey_instructions(graph, path_result):
 
     current_ride = None
 
+    stop_metadata = graph.graph.get("stop_metadata", {})
+
+    def stop_name(stop_id):
+        if stop_id in stop_metadata:
+            return stop_metadata[stop_id]["name"]
+        # Keep instruction generation usable for lightweight unit-test graphs.
+        return graph.nodes[stop_id]["name"]
+
     def finish_ride():
         nonlocal current_ride
 
@@ -43,15 +51,11 @@ def generate_journey_instructions(graph, path_result):
                     ),
                     "boarding_stop": {
                         "id": connection["from_stop_id"],
-                        "name": graph.nodes[
-                            connection["from_stop_id"]
-                        ]["name"],
+                        "name": stop_name(connection["from_stop_id"]),
                     },
                     "alighting_stop": {
                         "id": connection["to_stop_id"],
-                        "name": graph.nodes[
-                            connection["to_stop_id"]
-                        ]["name"],
+                        "name": stop_name(connection["to_stop_id"]),
                     },
                     "stop_ids": [
                         connection["from_stop_id"],
@@ -62,9 +66,7 @@ def generate_journey_instructions(graph, path_result):
             elif current_ride["route_id"] == route_id:
                 current_ride["alighting_stop"] = {
                     "id": connection["to_stop_id"],
-                    "name": graph.nodes[
-                        connection["to_stop_id"]
-                    ]["name"],
+                    "name": stop_name(connection["to_stop_id"]),
                 }
 
                 current_ride["stop_ids"].append(
@@ -84,15 +86,11 @@ def generate_journey_instructions(graph, path_result):
                     ),
                     "boarding_stop": {
                         "id": connection["from_stop_id"],
-                        "name": graph.nodes[
-                            connection["from_stop_id"]
-                        ]["name"],
+                        "name": stop_name(connection["from_stop_id"]),
                     },
                     "alighting_stop": {
                         "id": connection["to_stop_id"],
-                        "name": graph.nodes[
-                            connection["to_stop_id"]
-                        ]["name"],
+                        "name": stop_name(connection["to_stop_id"]),
                     },
                     "stop_ids": [
                         connection["from_stop_id"],
@@ -116,11 +114,18 @@ def generate_journey_instructions(graph, path_result):
                 else " (unverified estimate)"
             )
 
-            if walking_distance is not None:
+            transfer_kind = connection.get("transfer_kind", "walking")
+            if transfer_kind == "same_stop":
+                instruction = (
+                    f"At {stop_name(from_stop_id)}, change from "
+                    f"route {connection.get('from_route_code', connection.get('from_route_id'))} "
+                    f"to route {connection.get('to_route_code', connection.get('to_route_id'))}."
+                )
+            elif walking_distance is not None:
                 instruction = (
                     f"Transfer from "
-                    f"{graph.nodes[from_stop_id]['name']} to "
-                    f"{graph.nodes[to_stop_id]['name']}. "
+                    f"{stop_name(from_stop_id)} to "
+                    f"{stop_name(to_stop_id)}. "
                     f"Recorded walking distance: "
                     f"{walking_distance:.0f} m"
                     f"{verification_note}."
@@ -128,8 +133,8 @@ def generate_journey_instructions(graph, path_result):
             else:
                 instruction = (
                     f"Transfer from "
-                    f"{graph.nodes[from_stop_id]['name']} to "
-                    f"{graph.nodes[to_stop_id]['name']}"
+                    f"{stop_name(from_stop_id)} to "
+                    f"{stop_name(to_stop_id)}"
                     f"{verification_note}."
                 )
 
@@ -137,13 +142,15 @@ def generate_journey_instructions(graph, path_result):
                 "step_number": len(steps) + 1,
                 "type": "transfer",
                 "transfer_id": connection.get("transfer_id"),
+                "transfer_kind": transfer_kind,
+                "distance_provenance": connection.get("distance_provenance", "unknown"),
                 "from_stop": {
                     "id": from_stop_id,
-                    "name": graph.nodes[from_stop_id]["name"],
+                    "name": stop_name(from_stop_id),
                 },
                 "to_stop": {
                     "id": to_stop_id,
-                    "name": graph.nodes[to_stop_id]["name"],
+                    "name": stop_name(to_stop_id),
                 },
                 "walking_distance_m": walking_distance,
                 "is_verified": is_verified,

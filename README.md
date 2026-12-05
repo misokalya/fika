@@ -222,6 +222,9 @@ Install dependencies:
 
 ```bash
 pip install -r requirements.txt
+
+# Run the test suite against the isolated test database configured by the repository
+pytest
 ```
 
 Create a `.env` file inside the `backend` directory:

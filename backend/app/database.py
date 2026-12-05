@@ -15,7 +15,8 @@ if not DATABASE_URL:
 # PostgreSQL connection
 engine = create_engine(
     DATABASE_URL,
-    pool_pre_ping=True
+    pool_pre_ping=True,
+    connect_args={"connect_timeout": 5},
 )
 
 # Database sessions

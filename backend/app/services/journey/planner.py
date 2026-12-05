@@ -294,14 +294,21 @@ async def plan_coordinate_journey(
 
         boarding_id = boarding_stop["id"]
 
-        if boarding_id not in graph:
+        graph_stop_states = graph.graph.get("stop_route_states")
+        if (
+            (graph_stop_states is not None and boarding_id not in graph_stop_states)
+            or (graph_stop_states is None and boarding_id not in graph)
+        ):
             continue
 
         for alighting_stop in routed_alighting_candidates:
 
             alighting_id = alighting_stop["id"]
 
-            if alighting_id not in graph:
+            if (
+                (graph_stop_states is not None and alighting_id not in graph_stop_states)
+                or (graph_stop_states is None and alighting_id not in graph)
+            ):
                 continue
 
             if boarding_id == alighting_id:
@@ -366,6 +373,7 @@ async def plan_coordinate_journey(
             # --------------------------------------------------
 
             transfer_walking_distance_m = 0.0
+            transfer_walking_distance_known = True
             transfer_walking_duration_seconds = 0.0
 
             transfer_walks = []
@@ -379,12 +387,28 @@ async def plan_coordinate_journey(
                 from_stop_id = connection["from_stop_id"]
                 to_stop_id = connection["to_stop_id"]
 
-                from_node = graph.nodes[from_stop_id]
-                to_node = graph.nodes[to_stop_id]
+                if "stop_metadata" in graph.graph:
+                    from_node = graph.graph["stop_metadata"][from_stop_id]
+                    to_node = graph.graph["stop_metadata"][to_stop_id]
+                else:
+                    from_node = graph.nodes[from_stop_id]
+                    to_node = graph.nodes[to_stop_id]
+                recorded_distance = connection.get("walking_distance_m")
 
-                recorded_distance = (
-                    connection.get("walking_distance_m") or 0
-                )
+                if connection.get("transfer_kind") == "same_stop":
+                    transfer_walks.append({
+                        "transfer_id": None,
+                        "from_stop_id": from_stop_id,
+                        "to_stop_id": to_stop_id,
+                        "recorded_distance_m": 0.0,
+                        "routed_distance_m": None,
+                        "effective_distance_m": 0.0,
+                        "distance_provenance": "recorded",
+                        "duration_seconds": 0.0,
+                        "geometry": None,
+                        "routing_status": "same_stop",
+                    })
+                    continue
 
                 try:
                     transfer_route = await provider.get_route(
@@ -424,9 +448,10 @@ async def plan_coordinate_journey(
                         )
                         routing_status = "success"
 
-                    transfer_walking_distance_m += (
-                        effective_distance_m
-                    )
+                    if effective_distance_m is None:
+                        transfer_walking_distance_known = False
+                    else:
+                        transfer_walking_distance_m += effective_distance_m
 
                     if effective_duration_seconds is not None:
                         transfer_walking_duration_seconds += (
@@ -443,6 +468,11 @@ async def plan_coordinate_journey(
                         ),
                         "effective_distance_m": round(
                             effective_distance_m, 2
+                        ) if effective_distance_m is not None else None,
+                        "distance_provenance": (
+                            "routed" if routing_status == "success"
+                            else "recorded" if recorded_distance is not None
+                            else "unknown"
                         ),
                         "duration_seconds": (
                             effective_duration_seconds
@@ -460,9 +490,10 @@ async def plan_coordinate_journey(
                     # Preserve recorded distance if routing fails.
                     all_transfers_routed = False
 
-                    transfer_walking_distance_m += (
-                        recorded_distance
-                    )
+                    if recorded_distance is None:
+                        transfer_walking_distance_known = False
+                    else:
+                        transfer_walking_distance_m += recorded_distance
 
                     transfer_walks.append({
                         "transfer_id": connection["transfer_id"],
@@ -471,6 +502,9 @@ async def plan_coordinate_journey(
                         "recorded_distance_m": recorded_distance,
                         "routed_distance_m": None,
                         "effective_distance_m": recorded_distance,
+                        "distance_provenance": (
+                            "recorded" if recorded_distance is not None else "unknown"
+                        ),
                         "duration_seconds": None,
                         "geometry": None,
                         "routing_status": "unavailable",
@@ -481,9 +515,8 @@ async def plan_coordinate_journey(
             # --------------------------------------------------
 
             total_walking_distance_m = (
-                access_distance_m
-                + egress_distance_m
-                + transfer_walking_distance_m
+                access_distance_m + egress_distance_m + transfer_walking_distance_m
+                if transfer_walking_distance_known else None
             )
 
             # Do not report a complete duration if any transfer
@@ -516,6 +549,7 @@ async def plan_coordinate_journey(
                 "access": {
                     "mode": "walking",
                     "distance_m": round(access_distance_m, 2),
+                    "distance_provenance": "routed",
                     "duration_seconds": access_seconds,
                     "duration_minutes": round(
                         access_seconds / 60, 2
@@ -560,6 +594,7 @@ async def plan_coordinate_journey(
                 "egress": {
                     "mode": "walking",
                     "distance_m": round(egress_distance_m, 2),
+                    "distance_provenance": "routed",
                     "duration_seconds": egress_seconds,
                     "duration_minutes": round(
                         egress_seconds / 60, 2
@@ -574,11 +609,27 @@ async def plan_coordinate_journey(
                     "egress_walking_distance_m": round(
                         egress_distance_m, 2
                     ),
-                    "transfer_walking_distance_m": round(
-                        transfer_walking_distance_m, 2
+                    "transfer_walking_distance_m": (
+                        round(transfer_walking_distance_m, 2)
+                        if transfer_walking_distance_known else None
                     ),
-                    "total_walking_distance_m": round(
-                        total_walking_distance_m, 2
+                    "total_walking_distance_m": (
+                        round(total_walking_distance_m, 2)
+                        if total_walking_distance_m is not None else None
+                    ),
+                    "access_walking_distance_provenance": "routed",
+                    "egress_walking_distance_provenance": "routed",
+                    "transfer_walking_distance_provenance": (
+                        "routed" if transfer_walking_distance_known and transfer_walks
+                        and all(w["distance_provenance"] == "routed" for w in transfer_walks)
+                        else "recorded" if transfer_walking_distance_known
+                        else "unknown"
+                    ),
+                    "total_walking_distance_provenance": (
+                        "unknown" if total_walking_distance_m is None
+                        else "routed" if not transfer_walks or all(
+                            w["distance_provenance"] == "routed" for w in transfer_walks
+                        ) else "recorded"
                     ),
                     "access_egress_duration_seconds": (
                         access_seconds + egress_seconds
