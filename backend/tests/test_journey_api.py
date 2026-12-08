@@ -30,6 +30,7 @@ def fake_db():
         1: FakeStop(1),
         2: FakeStop(2),
         3: FakeStop(3, is_active=False),
+        4: FakeStop(4),
     })
 
 
@@ -49,8 +50,12 @@ def client(fake_db):
 @pytest.fixture
 def fake_graph():
     graph = nx.MultiDiGraph()
-    graph.add_node(1)
-    graph.add_node(2)
+    graph.graph["stop_route_states"] = {
+        1: {(1, 10)},
+        2: {(2, 10)},
+    }
+    graph.add_node((1, 10))
+    graph.add_node((2, 10))
     return graph
 
 
@@ -77,6 +82,132 @@ def fake_instructions():
         "ride_steps": 1,
         "transfer_steps": 0,
     }
+
+
+def make_route_aware_graph(*, include_walking_transfer=False):
+    graph = nx.MultiDiGraph()
+    graph.graph["stop_route_states"] = {
+        1: {(1, 10), (1, 11)},
+        2: {(2, 10), (2, 20)},
+        3: {(3, 20)},
+        4: {(4, 20)},
+    }
+    graph.graph["stop_metadata"] = {
+        stop_id: {"id": stop_id, "name": f"Stop {stop_id}"}
+        for stop_id in (1, 2, 3, 4)
+    }
+
+    for stop_id, states in graph.graph["stop_route_states"].items():
+        for state in states:
+            graph.add_node(
+                state,
+                name=f"Stop {stop_id}",
+                route_id=state[1],
+                route_code=f"R-{state[1]}",
+                route_name=f"Route {state[1]}",
+            )
+
+    graph.add_edge(
+        (1, 10), (2, 10), kind="ride", weight=1,
+        route_id=10, route_code="R-10", route_name="Route 10",
+        destination_board="Stop 3",
+    )
+    graph.add_edge(
+        (2, 10), (2, 20), kind="transfer", transfer_kind="same_stop",
+        weight=5, transfer_id=None, from_route_id=10, to_route_id=20,
+        from_stop_id=2, to_stop_id=2, from_route_code="R-10",
+        to_route_code="R-20", walking_distance_m=0.0,
+        distance_provenance="recorded", is_verified=True, notes=None,
+    )
+
+    if include_walking_transfer:
+        graph.add_edge(
+            (2, 10), (3, 20), kind="transfer", transfer_kind="walking",
+            weight=5, transfer_id=99, from_route_id=10, to_route_id=20,
+            from_stop_id=2, to_stop_id=3, walking_distance_m=125.0,
+            distance_provenance="recorded", is_verified=True,
+            notes="Use the crossing.",
+        )
+
+    graph.add_edge(
+        (2, 20), (3, 20), kind="ride", weight=1,
+        route_id=20, route_code="R-20", route_name="Route 20",
+        destination_board="Stop 3",
+    )
+    graph.add_edge(
+        (3, 20), (4, 20), kind="ride", weight=1,
+        route_id=20, route_code="R-20", route_name="Route 20",
+        destination_board="Stop 4",
+    )
+    return graph
+
+
+def test_route_aware_stop_ids_plan_same_stop_transfer(
+    client, monkeypatch
+):
+    graph = make_route_aware_graph()
+    monkeypatch.setattr(
+        journeys,
+        "build_transit_graph",
+        lambda db, verified_transfers_only=True: graph,
+    )
+
+    response = client.post(
+        "/api/v1/journeys/plan",
+        json={"origin_stop_id": 1, "destination_stop_id": 4},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["path"]["stops"] == [1, 2, 2, 3, 4]
+    assert data["path"]["transfer_connections"] == 1
+    assert data["instructions"]["transfer_steps"] == 1
+    assert data["instructions"]["steps"][1]["transfer_kind"] == "same_stop"
+
+
+def test_route_aware_stop_ids_plan_explicit_walking_transfer(
+    client, monkeypatch
+):
+    graph = make_route_aware_graph(include_walking_transfer=True)
+    # Remove the same-stop route change so the explicit transfer is selected.
+    graph.remove_edge((2, 10), (2, 20))
+    monkeypatch.setattr(
+        journeys,
+        "build_transit_graph",
+        lambda db, verified_transfers_only=True: graph,
+    )
+
+    response = client.post(
+        "/api/v1/journeys/plan",
+        json={"origin_stop_id": 1, "destination_stop_id": 4},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    transfer = data["path"]["connections"][1]
+    assert transfer["transfer_id"] == 99
+    assert transfer["walking_distance_m"] == 125.0
+    assert data["instructions"]["steps"][1]["walking_distance_m"] == 125.0
+
+
+def test_route_aware_stop_with_multiple_memberships_is_resolved(
+    client, monkeypatch
+):
+    graph = make_route_aware_graph()
+    monkeypatch.setattr(
+        journeys,
+        "build_transit_graph",
+        lambda db, verified_transfers_only=True: graph,
+    )
+
+    response = client.post(
+        "/api/v1/journeys/plan",
+        json={"origin_stop_id": 1, "destination_stop_id": 4},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["path"]["connections"][0]["from_stop_id"] == 1
+    assert response.json()["path"]["connections"][0]["from_route_id"] == 10
 
 
 def test_stop_based_journey_success(
@@ -216,7 +347,8 @@ def test_origin_without_active_route_returns_422(
     monkeypatch,
 ):
     graph = nx.MultiDiGraph()
-    graph.add_node(2)
+    graph.graph["stop_route_states"] = {2: {(2, 10)}}
+    graph.add_node((2, 10))
 
     monkeypatch.setattr(
         journeys,
@@ -241,7 +373,8 @@ def test_destination_without_active_route_returns_422(
     monkeypatch,
 ):
     graph = nx.MultiDiGraph()
-    graph.add_node(1)
+    graph.graph["stop_route_states"] = {1: {(1, 10)}}
+    graph.add_node((1, 10))
 
     monkeypatch.setattr(
         journeys,

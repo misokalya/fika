@@ -73,8 +73,12 @@ def plan_journey(
         verified_transfers_only=not request.include_unverified_transfers,
     )
 
-    # Confirm that both stops are connected to active transit routes.
-    if request.origin_stop_id not in graph:
+    # Graph nodes are route states: (physical stop ID, route ID). Resolve
+    # physical API IDs through the graph's route-state index instead of
+    # treating them as graph node IDs.
+    stop_route_states = graph.graph.get("stop_route_states", {})
+
+    if request.origin_stop_id not in stop_route_states:
         raise HTTPException(
             status_code=422,
             detail=(
@@ -83,7 +87,7 @@ def plan_journey(
             ),
         )
 
-    if request.destination_stop_id not in graph:
+    if request.destination_stop_id not in stop_route_states:
         raise HTTPException(
             status_code=422,
             detail=(
