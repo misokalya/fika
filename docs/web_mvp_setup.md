@@ -26,8 +26,8 @@ The app searches mapped stops by name. Coordinate entry is under “Advanced and
 
 The collector page is available at `/acquisition.html`. It requires a bearer token for a field researcher, operator or administrator and submits candidates to `/api/v1/acquisition/submissions`. Never paste a token into a shared or public browser session.
 
-Before deployment, copy `web/.env.example` to a local environment file and set an approved tile/style provider plus its exact attribution. The demo MapLibre style is suitable only for local validation.
+The development default is the OSM-based OpenFreeMap Liberty vector style (`https://tiles.openfreemap.org/styles/liberty`) with `OpenFreeMap © OpenMapTiles Data from OpenStreetMap` attribution. OpenFreeMap is a public, as-is service with no SLA; use it for development and validation, and select/approve a production provider or self-hosted service before deployment. Copy `web/.env.example` to a local environment file to configure a different style and its exact attribution.
 
 ## Production caveats
 
-Replace the demo MapLibre style with an approved tile/style provider and show its required attribution before public deployment. Browser GPS requires a secure context in normal browsers; validate on a real device before claiming field readiness.
+Do not use the public OpenFreeMap instance as an assumed production dependency without reviewing its terms, availability and operational needs. Browser GPS requires a secure context in normal browsers; validate on a real device before claiming field readiness.
