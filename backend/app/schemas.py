@@ -526,4 +526,48 @@ class AuditLogResponse(BaseModel):
     details: dict | None = None
     created_at: datetime
 
+
+# --------------------------------------------------
+# DATA ACQUISITION / VERIFICATION
+# --------------------------------------------------
+
+class AcquisitionSubmissionCreate(BaseSchema):
+    entity_type: Literal["stop", "route", "transfer"]
+    payload: dict[str, Any] = Field(min_length=1)
+    status: Literal["draft", "pending"] = "pending"
+    source_type: Annotated[str, Field(min_length=1, max_length=50)]
+    source_reference: Annotated[str | None, Field(default=None, max_length=255)] = None
+    captured_at: datetime | None = None
+    notes: str | None = None
+
+
+class AcquisitionSubmissionResponse(BaseSchema):
+    id: int
+    entity_type: str
+    payload: dict[str, Any]
+    source_type: str
+    source_reference: str | None
+    captured_at: datetime | None
+    collector_id: int
+    status: str
+    notes: str | None
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    review_notes: str | None
+    published_by: int | None
+    published_at: datetime | None
+    published_entity_id: int | None
+    published_entity_type: str | None
+    created_at: datetime
+
+
+class AcquisitionReview(BaseSchema):
+    decision: Literal["needs_review", "verified", "rejected"]
+    notes: str | None = None
+
+
+class AcquisitionCorrection(BaseSchema):
+    payload: dict[str, Any] = Field(min_length=1)
+    notes: str | None = None
+
     model_config = ConfigDict(from_attributes=True)

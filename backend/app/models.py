@@ -350,3 +350,66 @@ class AuditLog(Base):
         DateTime(timezone=True),
         default=utc_now,
     )
+
+
+class AcquisitionSubmission(Base):
+    """Unpublished transport data collected for review."""
+
+    __tablename__ = "acquisition_submissions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(30))
+    payload: Mapped[dict] = mapped_column(JSON)
+    source_type: Mapped[str] = mapped_column(String(50))
+    source_reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    collector_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(30), default="pending", server_default="pending")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_entity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    published_entity_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("entity_type IN ('stop', 'route', 'transfer')", name="ck_acquisition_entity_type"),
+        CheckConstraint("status IN ('draft', 'pending', 'verified', 'needs_review', 'rejected')", name="ck_acquisition_status"),
+        Index("idx_acquisition_submissions_status", "status"),
+    )
+
+
+class VerificationEvent(Base):
+    """Immutable decision record for an acquisition submission."""
+
+    __tablename__ = "verification_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    submission_id: Mapped[int] = mapped_column(ForeignKey("acquisition_submissions.id", ondelete="CASCADE"))
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    decision: Mapped[str] = mapped_column(String(30))
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    __table_args__ = (
+        CheckConstraint("decision IN ('needs_review', 'verified', 'rejected')", name="ck_verification_decision"),
+        Index("idx_verification_events_submission", "submission_id"),
+    )
+
+
+class PublicationEvent(Base):
+    """Immutable record of a verified candidate entering official data."""
+
+    __tablename__ = "publication_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    submission_id: Mapped[int] = mapped_column(ForeignKey("acquisition_submissions.id", ondelete="RESTRICT"))
+    publisher_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    entity_type: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    __table_args__ = (Index("idx_publication_events_submission", "submission_id"),)

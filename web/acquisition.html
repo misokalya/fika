@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="FIKA transport data acquisition" />
+    <title>FIKA | Data acquisition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.css" rel="stylesheet" />
+  </head>
+  <body>
+    <main class="collector-shell">
+      <header class="topbar"><a class="brand" href="/"><span class="brand-mark">F</span><span>FIKA</span></a><span class="city-pill">FIELD TOOLS</span></header>
+      <section class="collector-heading"><p class="eyebrow">TRANSPORT DATA ACQUISITION</p><h1>Collect a candidate.<br /><em>Verify it later.</em></h1><p>Use the map to capture observed coordinates. Submissions stay unpublished until a reviewer verifies them.</p></section>
+      <section class="collector-layout">
+        <form id="acquisition-form" class="card collector-form">
+          <div class="section-heading"><div><p class="eyebrow">NEW SUBMISSION</p><h2>Field record</h2></div><a href="/" class="quiet-button">Passenger planner</a></div>
+          <label>API base URL<input id="api-base" type="url" required /></label>
+          <label>Bearer token<input id="token" type="password" autocomplete="off" required placeholder="Paste a field researcher token" /></label>
+          <div class="field-pair"><label>Entity type<select id="entity-type"><option value="stop">Stop</option><option value="route">Route</option><option value="transfer">Transfer</option></select></label><label>Source type<input id="source-type" required value="field_gps" /></label></div>
+          <label>Source reference<input id="source-reference" placeholder="survey-2026-12-08-01" /></label>
+          <div id="stop-fields"><label>Stop name<input id="stop-name" placeholder="Observed stop name" /></label><label>Stop type<input id="stop-type" value="informal" /></label></div>
+          <div id="route-fields" hidden><label>Route payload JSON<textarea id="route-payload" rows="4" placeholder='{"code":"ARU-NEW","name":"Observed route"}'></textarea></label></div>
+          <div id="transfer-fields" hidden><label>Transfer payload JSON<textarea id="transfer-payload" rows="4" placeholder='{"from_route_id":1,"to_route_id":2,"from_stop_id":3,"to_stop_id":4}'></textarea></label></div>
+          <label>Notes<textarea id="notes" rows="3" placeholder="What was observed? Include uncertainty."></textarea></label>
+          <div class="coordinate-readout"><span>Captured coordinates</span><strong id="coordinate-count">0 points</strong><code id="coordinates">Click the map</code><small id="gps-status">Map capture is active. GPS recording is optional.</small></div>
+          <div class="collector-actions"><button id="start-gps" class="quiet-button" type="button">Start GPS recording</button><button id="stop-gps" class="quiet-button" type="button" disabled>Stop GPS</button><button id="clear-points" class="quiet-button" type="button">Clear points</button><button id="save-draft" class="quiet-button" type="button">Save draft</button><button id="submit-draft" class="quiet-button" type="button" hidden>Submit saved draft</button><button class="primary-button" type="submit">Submit for review <span>-&gt;</span></button></div>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+        <div id="collector-map" class="collector-map" aria-label="Acquisition map"></div>
+      </section>
+      <section class="card review-panel"><div class="section-heading"><div><p class="eyebrow">REVIEW QUEUE</p><h2>Verify submissions</h2></div><button id="load-submissions" class="quiet-button" type="button">Load pending</button></div><p class="form-note">Reviewer actions require an operator or administrator token. Corrections return a submission to needs review.</p><div id="review-list" class="review-list"><p class="empty-review">Load the queue to review candidate records.</p></div></section>
+    </main>
+    <script src="https://unpkg.com/maplibre-gl@5.0.0/dist/maplibre-gl.js"></script>
+    <script type="module" src="/src/acquisition.js"></script>
+  </body>
+</html>

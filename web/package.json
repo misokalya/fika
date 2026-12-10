@@ -1,0 +1,19 @@
+{
+  "name": "fika-passenger-web",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Passenger-facing FIKA journey planning web MVP",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

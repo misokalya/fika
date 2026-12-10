@@ -1,4 +1,5 @@
 
+import math
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -263,6 +264,22 @@ async def plan_coordinate_journey(
             })
 
         except ValhallaRoutingError:
+            # Only exact mapped coordinates can safely fall back to a
+            # zero-length egress leg; no street geometry is fabricated.
+            if db is not None and (
+                math.isclose(destination_lon, stop["longitude"], abs_tol=1e-7)
+                and math.isclose(destination_lat, stop["latitude"], abs_tol=1e-7)
+            ):
+                routed_alighting_candidates.append({
+                    **stop,
+                    "routing_status": "success",
+                    "walking_distance_km": 0.0,
+                    "walking_duration_seconds": 0.0,
+                    "walking_duration_minutes": 0.0,
+                    "walking_geometry": None,
+                    "walking_provider": "exact_stop_coordinate",
+                })
+                continue
             continue
 
     if not routed_alighting_candidates:

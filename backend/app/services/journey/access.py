@@ -1,4 +1,5 @@
 
+import math
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -69,6 +70,23 @@ async def find_walking_access_routes(
             })
 
         except ValhallaRoutingError:
+            # If routing is unavailable, an exact mapped stop is still a
+            # truthful zero-length leg. This fallback is deliberately
+            # limited to the mapped point and carries no invented geometry.
+            if db is not None and (
+                math.isclose(longitude, stop["longitude"], abs_tol=1e-7)
+                and math.isclose(latitude, stop["latitude"], abs_tol=1e-7)
+            ):
+                results.append({
+                    **stop,
+                    "routing_status": "success",
+                    "walking_distance_km": 0.0,
+                    "walking_duration_seconds": 0.0,
+                    "walking_duration_minutes": 0.0,
+                    "walking_geometry": None,
+                    "walking_provider": "exact_stop_coordinate",
+                })
+                continue
             results.append({
                 **stop,
                 "routing_status": "unavailable",
